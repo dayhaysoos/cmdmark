@@ -1,0 +1,39 @@
+{
+  "name": "cmdmark",
+  "version": "0.1.0",
+  "description": "Markdown-backed command picker for parameterizing, previewing, and running shell workflows.",
+  "private": false,
+  "type": "module",
+  "license": "MIT",
+  "keywords": [
+    "cli",
+    "markdown",
+    "commands",
+    "runbook",
+    "llm",
+    "shell"
+  ],
+  "files": [
+    "bin",
+    "src",
+    "README.md",
+    "COMMANDS.md",
+    "examples",
+    "LICENSE"
+  ],
+  "bin": {
+    "cmdmark": "./bin/cmdmark.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "cmdmark": "node ./bin/cmdmark.js",
+    "start": "node ./bin/cmdmark.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@inquirer/prompts": "^7.8.4",
+    "cli-highlight": "^2.1.11"
+  }
+}
