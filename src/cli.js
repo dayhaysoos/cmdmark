@@ -3,12 +3,31 @@ import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
 import path from "node:path";
 import readline from "node:readline";
-import { input, search } from "@inquirer/prompts";
+import { confirm, input, search } from "@inquirer/prompts";
 import { parseCommands, renderCommand } from "./parser.js";
 
 const DEFAULT_FILE = "COMMANDS.md";
 const VERSION = "0.1.0";
 const CUSTOM_PARAM_VALUE = Symbol("custom param value");
+const DEFAULT_COMMANDS_TEMPLATE = `# Commands
+
+Add project commands here. Run \`cmdmark list\` to see them, \`cmdmark print <id>\`
+to render one, and \`cmdmark run <id>\` to preview and execute one.
+
+<!-- cmd:hello -->
+<!-- param:name world|team|<custom> -->
+\`\`\`
+echo "Hello, {{name}}!"
+\`\`\`
+<!-- /cmd -->
+
+<!-- cmd:show-directory -->
+\`\`\`
+pwd
+ls -la
+\`\`\`
+<!-- /cmd -->
+`;
 const { highlight, supportsLanguage } = createRequire(import.meta.url)("cli-highlight");
 const PREVIEW_THEME = {
   built_in: color(36),
@@ -26,7 +45,8 @@ const PREVIEW_THEME = {
 };
 
 export async function main(args) {
-  const file = readFileFlag(args) ?? DEFAULT_FILE;
+  const explicitFile = readFileFlag(args);
+  const file = explicitFile ?? DEFAULT_FILE;
   const skipPreview = readBooleanFlag(args, ["--yes", "-y"]);
   if (args.includes("help") || args.includes("--help") || args.includes("-h")) {
     printHelp();
@@ -40,7 +60,14 @@ export async function main(args) {
   const commandName = args.find((arg) => !arg.startsWith("-")) ?? "pick";
   const rest = args.slice(args.indexOf(commandName) + 1);
 
-  const { commands, diagnostics, context } = await loadCommands(file);
+  if (commandName === "init") {
+    await createDefaultCommandFile(file);
+    return;
+  }
+
+  const { commands, diagnostics, context } = await loadCommands(file, {
+    offerInit: explicitFile === null && file === DEFAULT_FILE,
+  });
 
   if (commandName === "lint") {
     printDiagnostics(diagnostics);
@@ -84,22 +111,70 @@ export async function main(args) {
   throw new Error(`Unknown command: ${commandName}`);
 }
 
-async function loadCommands(file) {
+async function loadCommands(file, options = {}) {
   let markdown;
   const context = await commandContext(file);
   try {
     markdown = await fs.readFile(file, "utf8");
   } catch (error) {
     if (error.code === "ENOENT") {
-      throw new Error(`Could not find ${file}. Create one or pass --file <path>.`);
+      if (options.offerInit && (await offerDefaultCommandFile(context.file))) {
+        markdown = await fs.readFile(file, "utf8");
+      } else {
+        throw missingCommandFileError(file, options.offerInit);
+      }
+    } else {
+      throw error;
     }
-    throw error;
   }
 
   return {
     ...parseCommands(markdown, file),
     context,
   };
+}
+
+async function offerDefaultCommandFile(file) {
+  if (!process.stdin.isTTY || !process.stdout.isTTY) return false;
+
+  console.log(`No ${DEFAULT_FILE} found in ${path.dirname(file)}.`);
+  const shouldCreate = await confirm({
+    message: `Create a starter ${DEFAULT_FILE}?`,
+    default: true,
+  });
+
+  if (!shouldCreate) return false;
+
+  await createDefaultCommandFile(file);
+  return true;
+}
+
+async function createDefaultCommandFile(file) {
+  const commandFile = path.resolve(file);
+  await fs.mkdir(path.dirname(commandFile), { recursive: true });
+
+  try {
+    await fs.writeFile(commandFile, DEFAULT_COMMANDS_TEMPLATE, {
+      encoding: "utf8",
+      flag: "wx",
+    });
+  } catch (error) {
+    if (error.code === "EEXIST") {
+      console.log(`${file} already exists.`);
+      return;
+    }
+    throw error;
+  }
+
+  console.log(`Created ${file}.`);
+}
+
+function missingCommandFileError(file, canInit) {
+  if (canInit) {
+    return new Error(`No ${DEFAULT_FILE} found here. Run "cmdmark init" to create one.`);
+  }
+
+  return new Error(`Could not find ${file}. Create one or pass --file <path>.`);
 }
 
 async function commandContext(file) {
@@ -410,6 +485,7 @@ Usage:
   cmdmark run <id> key=value
   cmdmark run --yes <id>  Execute without preview or confirmation
   cmdmark lint            Validate COMMANDS.md
+  cmdmark init            Create a starter COMMANDS.md
 
 Options:
   -f, --file <path>    Read commands from another markdown file

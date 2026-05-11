@@ -1,6 +1,7 @@
 # cmdmark
 
-Tiny Markdown-backed command picker prototype.
+Store reusable shell commands in Markdown, fill in placeholders, preview, and
+run them safely.
 
 The root `COMMANDS.md` includes public HTTP examples that assume `curl` and
 `jq` are available.
@@ -31,13 +32,52 @@ curl -sS "https://api.github.com/repos/{{owner}}/{{repo}}" \
   one exists. Shell environment values override `.env` values.
 - `cmdmark` sets `$CMDMARK_FILE` and `$CMDMARK_DIR` when it runs a command.
 
-## Usage
+## Quick start
+
+Create a starter command file:
+
+```sh
+npx cmdmark@latest init
+```
+
+Open the searchable picker:
+
+```sh
+npx cmdmark@latest
+```
+
+Run a command directly:
+
+```sh
+npx cmdmark@latest run hello name=world
+```
+
+Common commands:
+
+```sh
+npx cmdmark@latest list
+npx cmdmark@latest print hello name=Nick
+npx cmdmark@latest run hello name=Nick
+npx cmdmark@latest run --yes hello name=Nick
+npx cmdmark@latest lint
+```
+
+If there is no `COMMANDS.md` in the current directory, interactive use offers to
+create a starter file. You can also create one directly:
+
+```sh
+npx cmdmark@latest init
+npx cmdmark@latest --file docs/COMMANDS.md init
+```
+
+## Local development
 
 ```sh
 nvm use
 npm install
 npm start -- list
 npm start -- --version
+npm start -- init
 npm start
 npm start -- print github-repo owner=openai repo=openai-node
 npm start -- run github-repo owner=openai repo=openai-node
@@ -50,6 +90,7 @@ You can also run the binary directly:
 ```sh
 ./bin/cmdmark.js
 ./bin/cmdmark.js --version
+./bin/cmdmark.js init
 ./bin/cmdmark.js print github-repo owner=openai repo=openai-node
 ./bin/cmdmark.js run github-repo owner=openai repo=openai-node
 ```
@@ -63,9 +104,10 @@ Before execution, `cmdmark` previews the rendered command and prompts for:
 - `n` to cancel
 - `e` to edit the command inline before deciding again
 
-Preview output is syntax-highlighted from the command fence language. Use a
-shell fence like `sh`, `bash`, `shell`, or `zsh`; `print` stays plain for
-copying and piping. Set `NO_COLOR=1` to disable preview colors.
+Preview output is syntax-highlighted when the command fence has a language like
+`sh`, `bash`, `shell`, or `zsh`. The language label is optional; unlabeled
+fences work too. `print` stays plain for copying and piping. Set `NO_COLOR=1`
+to disable preview colors.
 
 Use `--yes` or `-y` with `run` to skip preview and confirmation.
 
